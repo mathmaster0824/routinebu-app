@@ -2295,7 +2295,7 @@ function openSub(id){
     })();
   }
   if(id === 'bookdone'){
-    const book = bonbuBooksCache.find(b=>b.id===currentReadingBookId);
+    const book = bonbuBooksCache.find(b=>b.id===(bookDoneTargetId||currentReadingBookId));
     const intro = document.getElementById('bdIntro');
     if(intro) intro.innerHTML = `${book?'《'+book.title+'》를':'이 책을'} 완독하셨어요! 별점과 한 줄 총평은 <b>나만 볼 수 있어요.</b>`;
   }
@@ -4506,6 +4506,8 @@ function renderWeekStrip(){
 let bonbuBooksCache = [];
 let bonbuProgressCache = {}; // book_id -> progress row
 let currentReadingBookId = null;
+let bookDoneTargetId = null;   // 완독 등록할 책(책마다 완독 버튼을 눌렀을 때)
+function openBookDone(bookId){ bookDoneTargetId = bookId || currentReadingBookId; openSub('bookdone'); }
 
 async function loadBestReviews(){
   const list = document.getElementById('bonbuBestList');
@@ -4640,6 +4642,7 @@ async function loadBonbuLibrary(){
       const card = document.createElement('div');
       card.className = 'book-card current';
       card.style.cursor = 'pointer';
+      card._bookId = book.id;
       card.onclick = () => showBookRecord(book.id, book.title, null);
       card.innerHTML = `<div class="book-cover">📖</div><div class="book-info"><p class="book-title">${book.title}</p><p class="book-sub">${book.month_number}월 책${book.subtitle?' · '+book.subtitle:''}</p></div>`;
       readingCards.push(card);
@@ -4649,6 +4652,7 @@ async function loadBonbuLibrary(){
       const card = document.createElement('div');
       card.className = 'book-card current';
       card.style.cursor = 'pointer';
+      card._bookId = book.id;
       card.onclick = () => showBookRecord(book.id, book.title, null);
       card.innerHTML = `<div class="book-cover">📖</div><div class="book-info"><p class="book-title">${book.title}</p><p class="book-sub">${book.month_number}월 책(밀림)${book.subtitle?' · '+book.subtitle:''}</p></div>`;
       readingCards.push(card);
@@ -4662,13 +4666,23 @@ async function loadBonbuLibrary(){
     }
   });
   if(currentMonthBookId) currentReadingBookId = currentMonthBookId;
+  // 읽는 중인 책이 여러 권(이번 달 책 + 밀린 책)이면 책마다 완독 버튼을 달아요
+  if(readingCards.length > 1){
+    readingCards.forEach(c => {
+      const bid = c._bookId; if(!bid) return;
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = '✓ 완독';
+      b.style.cssText = 'margin-left:auto;flex:none;border:0.5px solid var(--line,#ccc);background:transparent;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer;';
+      b.onclick = (e) => { e.stopPropagation(); openBookDone(bid); };
+      c.appendChild(b);
+    });
+  }
   readingCards.forEach(c => readingList.appendChild(c));
 
   if(currentReadingBookId){
     const btn = document.createElement('button');
     btn.className = 'add-row';
     btn.textContent = '✓ 완독하기';
-    btn.onclick = () => openSub('bookdone');
+    btn.onclick = () => openBookDone(currentReadingBookId);
     readingList.appendChild(btn);
   } else if(bonbuBooksCache.length > 0){
     readingList.innerHTML += '<p class="ac-sub" style="text-align:center;padding:10px 0;">현재 읽는 중인 책이 없어요.</p>';
@@ -6987,17 +7001,19 @@ function setBdStar(n){
   });
 }
 async function submitBookDone(){
-  if(!currentUser || !currentReadingBookId) return;
+  const doneBookId = bookDoneTargetId || currentReadingBookId;
+  if(!currentUser || !doneBookId) return;
   const btn = document.querySelector('#sub-bookdone .save-btn');
   btn.disabled = true; btn.textContent = '저장 중...';
   const review = document.getElementById('bdReview').value.trim();
   const { error } = await sb.from('bonbu_book_progress').upsert({
-    user_id: currentUser.id, book_id: currentReadingBookId, status: 'done',
+    user_id: currentUser.id, book_id: doneBookId, status: 'done',
     rating: bdStarCount || null, review: review || null, completed_at: new Date().toISOString(),
   }, { onConflict: 'user_id,book_id' });
   if(error){ console.error('book done save failed', error); btn.disabled=false; btn.textContent='완독 등록'; return; }
 
   btn.disabled = false; btn.textContent = '완독 등록';
+  bookDoneTargetId = null;
   bdStarCount = 0;
   document.getElementById('bdReview').value = '';
   document.querySelectorAll('#bdStars span').forEach(s=>s.classList.remove('on'));
@@ -8152,7 +8168,7 @@ function navMonth(dir){
 }
 
 /* ── 새 버전 알림: 앱이 업데이트되면 "새로고침" 안내를 띄워요 ── */
-const APP_BUILD = '2026-11-18-1';
+const APP_BUILD = '2026-12-01-1';
 (function(){
   let shown = false, last = 0;
   function bar(){
