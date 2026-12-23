@@ -2238,6 +2238,19 @@ async function restoreMorningPlan(){
   }
 }
 let topZ = 20;
+/* ── 폰의 '뒤로가기': 앱이 꺼지지 않고, 열려 있는 화면을 한 단계씩 닫아요 ── */
+const subStack = []; let subSentinel = false;
+function armSubHistory(){ if(subSentinel) return; try{ history.pushState({ sub: 1 }, '', location.href); subSentinel = true; }catch(e){} }
+function subStackRemove(id){ const i = subStack.lastIndexOf(id); if(i >= 0) subStack.splice(i, 1); }
+window.addEventListener('popstate', () => {
+  subSentinel = false;
+  while(subStack.length){
+    const id = subStack[subStack.length - 1]; const el = document.getElementById('sub-' + id);
+    if(el && el.classList.contains('open')){ closeSub(id); break; }
+    subStack.pop();   // 이미 닫힌 화면은 건너뛰어요
+  }
+  if(subStack.some(id => { const e = document.getElementById('sub-' + id); return e && e.classList.contains('open'); })) armSubHistory();
+});
 function openSub(id){
   try{ refreshDateLabels(); }catch(e){}
   if(id === 'inquiry'){ try{ captureInquiryContext(); }catch(e){} }
@@ -2245,6 +2258,7 @@ function openSub(id){
   topZ++;
   el.style.zIndex = topZ;
   el.classList.add('open');
+  subStackRemove(id); subStack.push(id); armSubHistory();
   document.getElementById('routineNav').style.zIndex = topZ + 1;
   document.getElementById('globalFab').style.zIndex = topZ + 1;
   if(id === 'settle'){
@@ -2339,6 +2353,7 @@ function openSub(id){
   }
 }
 function closeAllSubs(){
+  subStack.length = 0;
   document.querySelectorAll('.subscreen').forEach(el=>{
     el.classList.remove('open');
   });
@@ -2347,6 +2362,7 @@ function closeSub(id){
   setTimeout(() => { try{ checkDayRollover(); }catch(e){} }, 80); // 화면을 닫아 홈으로 돌아왔을 때 날짜가 바뀌어 있으면 갱신
   if(id === 'ledger'){ try{ warnUnfinishedRows(); }catch(e){} }
   document.getElementById('sub-'+id).classList.remove('open');
+  subStackRemove(id);
   const banner = document.getElementById(id + 'ViewBanner');
   if(banner) banner.style.display = 'none';
   if(id === 'bonbu'){
@@ -5150,6 +5166,7 @@ function setDemoMode(mode){
   const admin = document.getElementById('adminScreen');
   const login = document.getElementById('loginScreen');
 
+  subStack.length = 0;
   document.querySelectorAll('.subscreen').forEach(el=>{
     el.classList.remove('open');
     el.style.position = '';
@@ -8428,7 +8445,7 @@ function navMonth(dir){
 }
 
 /* ── 새 버전 알림: 앱이 업데이트되면 "새로고침" 안내를 띄워요 ── */
-const APP_BUILD = '2026-12-23-6';
+const APP_BUILD = '2026-12-23-7';
 (function(){
   let shown = false, last = 0;
   function bar(){
