@@ -1118,6 +1118,15 @@
 .nwh-c{font-size:10px;font-style:normal;color:var(--ink-soft,#78715E);border:0.5px solid var(--line,#ccc);border-radius:6px;padding:0 5px}
 .nwh-add{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}.nwh-add select,.nwh-add input{flex:1 1 30%;min-width:0;padding:6px;font-size:13px}.nwh-add button{padding:6px 12px}
 .nwh-det{margin-top:10px;font-size:13px}.nwh-det summary{cursor:pointer;padding:4px 0}.nwh-all{cursor:pointer}
+
+.sun-banner{margin:14px 20px 14px;background:linear-gradient(135deg,#fff7e0,#ffeec2);border:1px solid #f0d58a;border-radius:14px;padding:14px 14px 12px;position:relative;}
+.sun-banner .sb-x{position:absolute;top:6px;right:8px;border:none;background:none;font-size:16px;color:#9a8450;cursor:pointer;padding:4px 6px;}
+.sun-banner .sb-t{font-size:15px;font-weight:700;color:#4a3a10;margin:0 18px 2px 0;}
+.sun-banner .sb-s{font-size:13px;color:#6b5a2a;margin:0 0 10px;line-height:1.5;}
+.sun-banner .sb-btns{display:flex;gap:8px;flex-wrap:wrap;}
+.sun-banner .sb-btns a,.sun-banner .sb-btns button{flex:1;min-width:120px;text-align:center;text-decoration:none;border:none;border-radius:10px;padding:10px 8px;font-size:13px;font-weight:700;cursor:pointer;}
+.sun-banner .sb-zoom{background:#2d8cff;color:#fff;}
+.sun-banner .sb-go{background:#fff;color:#4a3a10;border:1px solid #e3c978 !important;}
 .upd-bar{position:fixed;left:12px;right:12px;bottom:76px;z-index:99999;background:#2b2a26;color:#fff;border-radius:12px;padding:11px 14px;display:none;align-items:center;justify-content:space-between;gap:10px;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
 .upd-bar.show{display:flex}.upd-bar button{border:none;background:#fff;color:#2b2a26;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
 .pocket-card{background:var(--surface);border:0.5px solid var(--line);border-radius:14px;padding:14px 16px}
@@ -1333,6 +1342,8 @@
       자산·수입 데이터를 입력하면 계산돼요.
     </div>
   </div>
+
+  <div class="sun-banner" id="sunBanner" style="display:none;"></div>
 
   <div class="section-head"><h2>오늘의 미션 <span class="mission-date" id="missionDateText"></span></h2><span id="missionCount"></span></div>
   <div class="mission-list">
@@ -3480,6 +3491,7 @@ async function loadTodayMissionStatus(){
     if(wk && wk.length > 0){ const c = document.querySelector('.mission[data-target="weeksettle"]'); if(c) c.classList.add('done'); }
   }
   updateCount();
+  try{ renderSunBanner(); }catch(e){}
 }
 
 /* ── 자산기록 → 로드맵 실시간 연동 ── */
@@ -7328,6 +7340,7 @@ async function loadDiscountList(){
 async function loadFocusModeList(){
   const card = document.getElementById('focusModeCard');
   if(!card) return;
+  try{ loadWeeklyZoomAdmin(); }catch(e){}
   const { data, error } = await sb.from('profiles')
     .select('name, email')
     .eq('approval_status', 'approved')
@@ -7339,6 +7352,73 @@ async function loadFocusModeList(){
     return;
   }
   card.innerHTML = data.map(m => `<p class="ac-line"><b>${m.name || m.email}</b> · 진행중</p>`).join('');
+}
+
+/* ── 일요일 주간정산 안내 배너 (집중모드 회원) ── */
+let weeklyZoomUrl = '';
+function safeZoomUrl(u){ try{ const x = new URL(String(u||'').trim()); return x.protocol === 'https:' ? x.href : ''; }catch(e){ return ''; } }
+async function loadWeeklyZoomUrl(){
+  try{
+    const { data } = await sb.from('season_settings').select('weekly_zoom_url').eq('program','routinebu').maybeSingle();
+    weeklyZoomUrl = safeZoomUrl(data && data.weekly_zoom_url);
+  }catch(e){ weeklyZoomUrl = ''; }
+}
+function sunBannerDismissKey(){ return 'sunBannerClosed_' + dateKey(new Date()); }
+function closeSunBanner(){
+  try{ localStorage.setItem(sunBannerDismissKey(), '1'); }catch(e){}
+  const b = document.getElementById('sunBanner'); if(b) b.style.display = 'none';
+}
+async function renderSunBanner(){
+  const b = document.getElementById('sunBanner');
+  if(!b) return;
+  b.style.display = 'none';
+  try{
+    if(!currentProfile || !currentProfile.is_focus_mode) return;
+    if(new Date().getDay() !== 0) return;
+    try{ if(localStorage.getItem(sunBannerDismissKey())) return; }catch(e){}
+    await loadWeeklyZoomUrl();
+    const done = !!document.querySelector('.mission[data-target="weeksettle"].done');
+    b.innerHTML = '';
+    const x = document.createElement('button'); x.className = 'sb-x'; x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label','닫기'); x.onclick = closeSunBanner;
+    const t = document.createElement('p'); t.className = 'sb-t';
+    const sub = document.createElement('p'); sub.className = 'sb-s';
+    if(done){
+      t.textContent = '🎉 이번 주 정산 완료! 수고했어요 👏';
+      sub.textContent = '🌙 오늘 밤 9시 Zoom 모임에서 한 주를 함께 돌아봐요 🤝';
+    }else{
+      t.textContent = '📝 오늘은 주간정산 날이에요';
+      sub.textContent = '🌙 일요일 밤 9시 Zoom 모임 · 🔍 함께 한 주를 돌아봐요 ✨';
+    }
+    b.appendChild(x); b.appendChild(t); b.appendChild(sub);
+    const row = document.createElement('div'); row.className = 'sb-btns';
+    if(weeklyZoomUrl){
+      const a = document.createElement('a'); a.className = 'sb-zoom'; a.href = weeklyZoomUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = '💻 Zoom 입장하기';
+      row.appendChild(a);
+    }
+    if(!done){
+      const g = document.createElement('button'); g.type = 'button'; g.className = 'sb-go'; g.textContent = '✍️ 주간정산 하기';
+      g.onclick = () => openMissionSettle('weeksettle');
+      row.appendChild(g);
+    }
+    if(row.children.length) b.appendChild(row);
+    b.style.display = '';
+  }catch(e){ console.error('sun banner failed', e); }
+}
+/* 운영자: 주간 Zoom 링크 저장 */
+async function loadWeeklyZoomAdmin(){
+  const inp = document.getElementById('zoomUrlInput'); if(!inp) return;
+  const { data } = await sb.from('season_settings').select('weekly_zoom_url').eq('program','routinebu').maybeSingle();
+  inp.value = (data && data.weekly_zoom_url) || '';
+}
+async function saveWeeklyZoomUrl(){
+  const inp = document.getElementById('zoomUrlInput'); if(!inp) return;
+  const raw = inp.value.trim();
+  const url = raw ? safeZoomUrl(raw) : '';
+  const t = document.getElementById('toast');
+  if(raw && !url){ t.textContent = 'https:// 로 시작하는 링크를 넣어 주세요'; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200); return; }
+  const { error } = await sb.from('season_settings').update({ weekly_zoom_url: url || null }).eq('program','routinebu');
+  t.textContent = error ? '저장 실패: ' + error.message : (url ? 'Zoom 링크를 저장했어요 ✅' : 'Zoom 링크를 지웠어요');
+  t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200);
 }
 function showLevelLockMsg(label){
   const t = document.getElementById('toast');
@@ -8445,7 +8525,7 @@ function navMonth(dir){
 }
 
 /* ── 새 버전 알림: 앱이 업데이트되면 "새로고침" 안내를 띄워요 ── */
-const APP_BUILD = '2026-12-23-7';
+const APP_BUILD = '2026-12-23-8';
 (function(){
   let shown = false, last = 0;
   function bar(){
@@ -8577,6 +8657,14 @@ const APP_BUILD = '2026-12-23-7';
   <div class="section-head"><h2>집중모드</h2></div>
   <div class="admin-card" id="focusModeCard">
     <p class="ac-sub" style="text-align:center;padding:6px 0;">불러오는 중...</p>
+  </div>
+  <div class="admin-card" style="margin-top:8px;">
+    <p class="ac-line"><b>💻 일요일 Zoom 링크</b></p>
+    <p class="ac-sub">일요일에 집중모드 회원 홈에 보이는 "Zoom 입장하기" 버튼 링크예요. 비워 두면 버튼이 안 보여요.</p>
+    <div style="display:flex;gap:6px;margin-top:6px;">
+      <input id="zoomUrlInput" type="url" inputmode="url" placeholder="https://zoom.us/j/..." style="flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;">
+      <button type="button" onclick="saveWeeklyZoomUrl()" style="border:none;background:var(--gold);color:#2b220a;border-radius:8px;padding:0 14px;font-weight:700;font-size:13px;cursor:pointer;">저장</button>
+    </div>
   </div>
 
   <div class="section-head"><h2>이번 주 집중모드 미션</h2></div>
