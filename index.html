@@ -7354,7 +7354,7 @@ async function loadFocusModeList(){
   card.innerHTML = data.map(m => `<p class="ac-line"><b>${m.name || m.email}</b> · 진행중</p>`).join('');
 }
 
-/* ── 일요일 주간정산 안내 배너 (집중모드 회원) ── */
+/* ── 일요일 주간정산 안내 배너 (루틴부 전체 회원) ── */
 let weeklyZoomUrl = '';
 function safeZoomUrl(u){ try{ const x = new URL(String(u||'').trim()); return x.protocol === 'https:' ? x.href : ''; }catch(e){ return ''; } }
 async function loadWeeklyZoomUrl(){
@@ -7373,7 +7373,7 @@ async function renderSunBanner(){
   if(!b) return;
   b.style.display = 'none';
   try{
-    if(!currentProfile || !currentProfile.is_focus_mode) return;
+    if(!currentProfile || !(currentProfile.programs||[]).includes('routinebu')) return;
     if(new Date().getDay() !== 0) return;
     try{ if(localStorage.getItem(sunBannerDismissKey())) return; }catch(e){}
     await loadWeeklyZoomUrl();
@@ -7383,11 +7383,11 @@ async function renderSunBanner(){
     const t = document.createElement('p'); t.className = 'sb-t';
     const sub = document.createElement('p'); sub.className = 'sb-s';
     if(done){
-      t.textContent = '🎉 이번 주 정산 완료! 수고했어요 👏';
+      t.textContent = '🌿 루틴이들, 한 주 수고했어요! 정산도 완료 🎉';
       sub.textContent = '🌙 오늘 밤 9시 Zoom 모임에서 한 주를 함께 돌아봐요 🤝';
     }else{
-      t.textContent = '📝 오늘은 주간정산 날이에요';
-      sub.textContent = '🌙 일요일 밤 9시 Zoom 모임 · 🔍 함께 한 주를 돌아봐요 ✨';
+      t.textContent = '🌿 루틴이들, 모두 한 주 잘 보내셨나요?';
+      sub.textContent = '📝 오늘은 주간정산 날이에요 · 🌙 밤 9시 Zoom 모임에서 함께 한 주를 돌아봐요 ✨';
     }
     b.appendChild(x); b.appendChild(t); b.appendChild(sub);
     const row = document.createElement('div'); row.className = 'sb-btns';
@@ -8525,7 +8525,7 @@ function navMonth(dir){
 }
 
 /* ── 새 버전 알림: 앱이 업데이트되면 "새로고침" 안내를 띄워요 ── */
-const APP_BUILD = '2026-12-23-8';
+const APP_BUILD = '2026-12-23-9';
 (function(){
   let shown = false, last = 0;
   function bar(){
@@ -8660,7 +8660,7 @@ const APP_BUILD = '2026-12-23-8';
   </div>
   <div class="admin-card" style="margin-top:8px;">
     <p class="ac-line"><b>💻 일요일 Zoom 링크</b></p>
-    <p class="ac-sub">일요일에 집중모드 회원 홈에 보이는 "Zoom 입장하기" 버튼 링크예요. 비워 두면 버튼이 안 보여요.</p>
+    <p class="ac-sub">일요일에 루틴부 회원 홈에 보이는 "Zoom 입장하기" 버튼 링크예요. 비워 두면 버튼이 안 보여요.</p>
     <div style="display:flex;gap:6px;margin-top:6px;">
       <input id="zoomUrlInput" type="url" inputmode="url" placeholder="https://zoom.us/j/..." style="flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;">
       <button type="button" onclick="saveWeeklyZoomUrl()" style="border:none;background:var(--gold);color:#2b220a;border-radius:8px;padding:0 14px;font-weight:700;font-size:13px;cursor:pointer;">저장</button>
