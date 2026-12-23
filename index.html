@@ -1124,6 +1124,15 @@
 .pocket-top{display:flex;justify-content:space-between;align-items:baseline}.pocket-name{font-size:16px;font-weight:700}.pocket-dl{font-size:12px;color:var(--ink-faint)}
 .pocket-purpose{font-size:12.5px;color:var(--ink-faint);margin:3px 0 10px}.pocket-goals{display:flex;flex-direction:column;gap:8px;margin-top:6px}
 .pocket-goals .goal-card{background:var(--surface-2);box-shadow:none}.pocket-foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.pocket-avg{display:flex;align-items:baseline;gap:8px;margin:6px 0 6px}.pa-num{font-family:'Noto Serif KR',serif;font-size:24px;font-weight:700;color:var(--brand)}.pa-lb{font-size:12px;color:var(--ink-faint)}
+.pocket-add{display:block;width:100%;margin:10px 0 0;padding:9px;border-radius:10px;border:0.5px solid var(--line);background:transparent;font-family:inherit;font-size:13px;font-weight:600;color:var(--brand);cursor:pointer}
+.quick-panel{margin-top:10px;padding:12px;border-radius:12px;background:var(--surface-2)}.qp-title{font-size:13px;font-weight:600;margin:0 0 8px}.qp-title span{font-weight:400;color:var(--ink-faint);font-size:12px}
+.qp-row{display:flex;align-items:center;gap:6px;padding:5px 0}.qp-name{flex:1;min-width:0;display:flex;flex-direction:column;font-size:13px}.qp-name em{font-style:normal;font-size:11px;color:var(--ink-faint)}
+.qp-sign{width:30px;height:34px;border-radius:8px;border:0.5px solid var(--line);background:transparent;font-size:15px;cursor:pointer}.qp-amt{width:84px;padding:7px;text-align:right;border-radius:8px;border:0.5px solid var(--line);font-size:14px}.qp-unit{width:22px;font-size:12px;color:var(--ink-faint)}
+.qp-meta{display:flex;gap:6px;margin:8px 0}.qp-meta input{flex:1;min-width:0;padding:7px;border-radius:8px;border:0.5px solid var(--line);font-size:13px}
+.fp-box{margin-top:10px;padding-top:6px;border-top:0.5px solid var(--line)}.fp-month{font-size:12px;font-weight:600;margin:10px 0 2px}
+.fp-row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:0.5px solid var(--line);font-size:13px}.fp-row em{font-style:normal;color:var(--ink-faint);margin-left:6px;font-size:12px}
+.fp-row button{border:none;background:transparent;color:var(--ink-faint);cursor:pointer;font-size:13px}.fp-memo{font-size:12px;color:var(--ink-faint);margin:2px 0 0}.fp-ms{font-size:12px;margin:3px 0 0;color:#2e7d4f;font-weight:600}.fp-start{color:var(--ink-faint);font-size:12px}
 </style>
 </head>
 <body>
@@ -1588,6 +1597,7 @@
 
   <div id="looseGoalsWrap">
     <div class="section-head" style="margin-top:18px;"><h2>주머니 없는 목표</h2><span>기존 목표는 여기에 그대로 있어요</span></div>
+    <div id="looseExtra" style="margin:0 20px;"></div>
     <div class="goal-list" id="goalList"></div>
   </div>
 
@@ -1601,7 +1611,7 @@
       <select id="gfUnit"><option value="주">주 (수량)</option><option value="원">원 (금액)</option><option value="$">$ (달러)</option><option value="%">% (비율)</option><option value="개">개 (개수)</option></select>
     </div>
     <div class="field"><label>목표치</label><input id="gfTarget" type="text" inputmode="decimal" placeholder="예: 100" oninput="formatDecimalInput(this)"></div>
-    <div class="field"><label>지금까지 모은 양 (선택)</label><input id="gfCur" type="text" inputmode="decimal" placeholder="이미 모은 게 있다면 입력" oninput="formatDecimalInput(this)"><p class="field-hint">투자계획의 기록은 가계부와 연동되지 않아요. 목표를 위해 모은 양을 직접 적어요.</p></div>
+    <div class="field"><label>시작점 · 지금까지 모은 양 (선택)</label><input id="gfCur" type="text" inputmode="decimal" placeholder="이미 모은 게 있다면 입력" oninput="formatDecimalInput(this)"><p class="field-hint">가계부와 연동되지 않아요. 여기가 시작점이고, 이후에 더 넣은 건 "＋ 넣었어요"로 쌓아요.</p></div>
     <div class="field"><label>월 계획 (선택)</label><input id="gfPlan" type="text" inputmode="decimal" placeholder="매달 모을 양 (예: 2주, 50만원)" oninput="formatDecimalInput(this)"></div>
     <p class="field-error" id="gfError"></p>
     <button class="save-btn" style="margin:10px 20px 0;width:calc(100% - 40px);" onclick="addGoal()">목표 추가</button>
@@ -4101,17 +4111,9 @@ function makeGoalCardEl(goal, ctx){
     <div class="goal-bar"><i style="width:${pct}%"></i></div>
     <div class="goal-foot">
       <span class="goal-cur-text">${fmtNum(total)} / ${fmtNum(goal.target)}${escAttr(goal.unit)}</span>
-      <span style="display:flex;gap:6px;">
-        <button class="goal-edit" onclick="toggleGoalEdit(this)">현재치 수정</button>
-        <button class="goal-edit" onclick="toggleGoalMeta(this)">✏️</button>
-        <button class="goal-edit" style="color:var(--red);" onclick="deleteGoal(this)">삭제</button>
-      </span>
+      <button class="goal-edit" onclick="toggleGoalMeta(this)">수정</button>
     </div>
     <p class="goal-eta" style="font-size:12px;color:var(--ink-faint);margin:6px 0 0;${eta?'':'display:none;'}">${escAttr(eta)}</p>
-    <div class="goal-edit-row">
-      <input type="text" inputmode="decimal" class="goal-cur-input" value="${fmtNum(base)}" oninput="formatDecimalInput(this)">
-      <button class="goal-save-btn" onclick="saveGoalCur(this)">저장</button>
-    </div>
     <div class="goal-meta-row" style="display:none;margin-top:8px;">
       <div class="field"><label>목표명</label><input class="goal-meta-name" type="text" value="${escAttr(goal.name)}"></div>
       <div class="field">
@@ -4125,53 +4127,125 @@ function makeGoalCardEl(goal, ctx){
         </select>
       </div>
       <div class="field"><label>목표치</label><input class="goal-meta-target" type="text" inputmode="decimal" value="${fmtNum(goal.target)}" oninput="formatDecimalInput(this)"></div>
+      <div class="field"><label>시작점 (처음 모아 둔 양)</label><input class="goal-meta-start" type="text" inputmode="decimal" value="${fmtNum(base)}" oninput="formatDecimalInput(this)"><p class="field-hint">${auto ? `이후 넣은 기록 ${auto>0?'+':''}${fmtNum(auto)}${escAttr(goal.unit)}은 발자취에 따로 쌓여 있어요.` : '이후에 더 넣은 건 "＋ 넣었어요"로 쌓아요.'}</p></div>
       <div class="field"><label>월 계획 (선택)</label><input class="goal-meta-plan" type="text" inputmode="decimal" value="${goal.monthly_plan ? fmtNum(goal.monthly_plan) : ''}" placeholder="매달 모을 양" oninput="formatDecimalInput(this)"></div>
       <div class="field"><label>주머니</label><select class="goal-meta-pocket">${pocketOpts}</select></div>
-      <button class="goal-save-btn" onclick="saveGoalMeta(this)">저장</button>
+      <div style="display:flex;gap:10px;align-items:center;"><button class="goal-save-btn" onclick="saveGoalMeta(this)">저장</button><button class="goal-edit" style="color:var(--red);" onclick="deleteGoal(this)">이 목표 삭제</button></div>
     </div>
   `;
   return card;
 }
-function makePocketCardEl(p, goals, autoMap){
+function goalPct(g, auto){ const t = Number(g.target) || 0; return t ? Math.max(0, Math.min(100, Math.round(((Number(g.current)||0) + (auto||0)) / t * 100))) : 0; }
+function monthOf(d){ return d.slice(0,7); }
+function quickPanelHtml(goals, entriesByGoal){
+  if(!goals.length) return '';
+  const thisMonth = dateKey(new Date()).slice(0,7);
+  const rows = goals.map(g => {
+    const es = entriesByGoal[g.id] || [];
+    const m = es.filter(e => monthOf(e.entry_date) === thisMonth).reduce((a,e) => a + Number(e.amount), 0);
+    const plan = Number(g.monthly_plan) || 0;
+    const planTxt = plan ? `이번 달 ${fmtNum(m)}/${fmtNum(plan)}${escAttr(g.unit)}` : (m ? `이번 달 ${fmtNum(m)}${escAttr(g.unit)}` : '');
+    return `<div class="qp-row" data-goal="${g.id}"><div class="qp-name"><span>${escAttr(g.name)}</span><em>${planTxt}</em></div><button type="button" class="qp-sign" onclick="toggleQpSign(this)" aria-label="더하기/빼기">＋</button><input type="text" inputmode="decimal" class="qp-amt" placeholder="0" oninput="formatDecimalInput(this)"><span class="qp-unit">${escAttr(g.unit)}</span></div>`;
+  }).join('');
+  return `<div class="quick-panel" style="display:none;"><p class="qp-title">얼마나 더 넣었나요? <span>(넣은 것만 적어요)</span></p>${rows}<div class="qp-meta"><input type="date" class="qp-date" value="${dateKey(new Date())}" max="${dateKey(new Date())}"><input type="text" class="qp-memo" placeholder="한 줄 메모 (선택)"></div><p class="field-error qp-err"></p><button type="button" class="goal-save-btn" style="width:100%;" onclick="saveQuick(this)">기록하기</button></div>`;
+}
+function historyHtml(goals, entriesByGoal){
+  const rows = [];
+  goals.forEach(g => {
+    const target = Number(g.target) || 0; let cum = Number(g.current) || 0;
+    (entriesByGoal[g.id] || []).forEach(e => {
+      const prev = target ? cum / target * 100 : 0; cum += Number(e.amount);
+      const now = target ? cum / target * 100 : 0;
+      const ms = [100,75,50,25].find(t => prev < t && now >= t);
+      rows.push({ e, g, cum, ms });
+    });
+  });
+  rows.sort((x,y) => x.e.entry_date < y.e.entry_date ? 1 : x.e.entry_date > y.e.entry_date ? -1 : (x.e.created_at < y.e.created_at ? 1 : -1));
+  if(!rows.length) return '<p class="field-hint" style="margin:6px 0;">아직 쌓인 발자취가 없어요. "＋ 넣었어요"로 첫 기록을 남겨 보세요.</p>';
+  let html = '', cur = '';
+  rows.forEach(({e,g,cum,ms}) => {
+    const mk = monthOf(e.entry_date);
+    if(mk !== cur){ cur = mk; html += `<p class="fp-month">${Number(mk.slice(0,4))}년 ${Number(mk.slice(5,7))}월</p>`; }
+    const amt = Number(e.amount);
+    html += `<div class="fp-row"><div><span>${e.entry_date.slice(5).replace('-','.')} ${escAttr(g.name)} <b>${amt>0?'+':''}${fmtNum(amt)}${escAttr(g.unit)}</b></span><em>→ ${fmtNum(cum)}${escAttr(g.unit)}</em>${e.memo ? `<p class="fp-memo">"${escAttr(e.memo)}"</p>` : ''}${ms ? `<p class="fp-ms">${escAttr(g.name)} ${ms}% ${ms===100?'달성!':'돌파!'}</p>` : ''}</div><button type="button" aria-label="기록 삭제" onclick="deleteEntry('${e.id}')">✕</button></div>`;
+  });
+  html += goals.map(g => `<div class="fp-row fp-start"><span>시작점 · ${escAttr(g.name)} ${fmtNum(g.current)}${escAttr(g.unit)}</span></div>`).join('');
+  return html;
+}
+function makePocketCardEl(p, goals, autoMap, entriesByGoal){
+  const avg = goals.length ? Math.round(goals.reduce((a,g) => a + goalPct(g, autoMap[g.id]||0), 0) / goals.length) : 0;
   const card = document.createElement('div');
   card.className = 'pocket-card';
   card.dataset.id = p.id;
   card.innerHTML = `
-    <div class="pocket-top"><span class="pocket-name">${escAttr(p.name)}</span><span class="pocket-dl">${escAttr(fmtDeadline(p.deadline))}</span></div>
+    <div class="pocket-top" onclick="toggleQuick(this)" style="cursor:pointer;"><span class="pocket-name">${escAttr(p.name)}</span><span class="pocket-dl">${escAttr(fmtDeadline(p.deadline))}</span></div>
     ${p.purpose ? `<p class="pocket-purpose">"${escAttr(p.purpose)}"</p>` : ''}
+    ${goals.length ? `<div class="pocket-avg"><span class="pa-num">${avg}%</span><span class="pa-lb">목표 ${goals.length}개의 평균 진행률</span></div><div class="goal-bar"><i style="width:${avg}%"></i></div>` : ''}
+    ${goals.length ? `<button type="button" class="pocket-add" onclick="toggleQuick(this)">＋ 넣었어요</button>` : ''}
+    ${quickPanelHtml(goals, entriesByGoal)}
     <div class="pocket-goals"></div>
     ${goals.length ? '' : '<p class="field-hint" style="margin:6px 0;">아직 담긴 목표가 없어요. 아래에서 추가해 보세요.</p>'}
     <div class="pocket-foot">
-      <button class="goal-edit" onclick="openGoalFormFor('${p.id}')">＋ 목표 추가</button>
-      <span style="display:flex;gap:10px;"><button class="goal-edit" onclick="togglePocketEdit(this)">✏️ 수정</button><button class="goal-edit" style="color:var(--red);" onclick="deletePocket('${p.id}')">삭제</button></span>
+      <span style="display:flex;gap:10px;"><button class="goal-edit" onclick="openGoalFormFor('${p.id}')">＋ 목표 추가</button>${goals.length ? `<button class="goal-edit" onclick="toggleHistory(this)">발자취 보기</button>` : ''}</span>
+      <button class="goal-edit" onclick="togglePocketEdit(this)">수정</button>
     </div>
+    <div class="fp-box" style="display:none;">${historyHtml(goals, entriesByGoal)}</div>
     <div class="pocket-edit" style="display:none;margin-top:8px;">
       <div class="field"><label>이름</label><input class="pe-name" type="text" value="${escAttr(p.name)}"></div>
       <div class="field"><label>왜 모으나요?</label><input class="pe-purpose" type="text" value="${escAttr(p.purpose||'')}"></div>
       <div class="field"><label>기한 (선택)</label><input class="pe-deadline" type="month" value="${p.deadline ? p.deadline.slice(0,7) : ''}"></div>
-      <button class="goal-save-btn" onclick="savePocket('${p.id}', this)">저장</button>
+      <div style="display:flex;gap:10px;align-items:center;"><button class="goal-save-btn" onclick="savePocket('${p.id}', this)">저장</button><button class="goal-edit" style="color:var(--red);" onclick="deletePocket('${p.id}')">이 주머니 삭제</button></div>
     </div>`;
   const box = card.querySelector('.pocket-goals');
   goals.forEach(g => box.appendChild(makeGoalCardEl(g, { auto: autoMap[g.id] || 0, deadline: p.deadline })));
   return card;
 }
+function toggleQuick(el){ const qp = el.closest('.pocket-card, #looseGoalsWrap').querySelector('.quick-panel'); if(qp) qp.style.display = qp.style.display === 'none' ? 'block' : 'none'; }
+function toggleHistory(btn){ const b = btn.closest('.pocket-card, #looseGoalsWrap').querySelector('.fp-box'); const open = b.style.display === 'none'; b.style.display = open ? 'block' : 'none'; btn.textContent = open ? '발자취 접기' : '발자취 보기'; }
+function toggleQpSign(btn){ btn.textContent = btn.textContent === '＋' ? '－' : '＋'; }
+async function saveQuick(btn){
+  const qp = btn.closest('.quick-panel'); const err = qp.querySelector('.qp-err');
+  const date = qp.querySelector('.qp-date').value || dateKey(new Date());
+  const memo = qp.querySelector('.qp-memo').value.trim();
+  const rows = [...qp.querySelectorAll('.qp-row')].map(r => {
+    const n = rawDecimal(r.querySelector('.qp-amt')); const sign = r.querySelector('.qp-sign').textContent === '－' ? -1 : 1;
+    return n ? { user_id: currentUser.id, goal_id: r.dataset.goal, entry_date: date, amount: sign * n, memo } : null;
+  }).filter(Boolean);
+  if(!rows.length){ err.textContent = '넣은 양을 한 곳 이상 적어주세요'; err.classList.add('show'); return; }
+  err.classList.remove('show'); btn.disabled = true;
+  const { error } = await sb.from('goal_entries').insert(rows);
+  btn.disabled = false;
+  if(error){ err.textContent = '저장 실패: ' + error.message; err.classList.add('show'); return; }
+  toastMsg('발자취를 남겼어요', 2000);
+  await loadGoals();
+}
+async function deleteEntry(id){
+  if(!confirm('이 기록을 삭제할까요? 현재치도 그만큼 되돌아가요.')) return;
+  const { error } = await sb.from('goal_entries').delete().eq('id', id).eq('user_id', currentUser.id);
+  if(error){ toastMsg('삭제 실패: ' + error.message, 3000); return; }
+  await loadGoals();
+}
 async function loadGoals(){
   if(!currentUser) return;
   const uid = currentUser.id;
-  const [{ data: goals, error }, { data: pockets, error: pErr }] = await Promise.all([
+  const [{ data: goals, error }, { data: pockets, error: pErr }, { data: entries, error: eErr }] = await Promise.all([
     sb.from('investment_goals').select('*').eq('user_id', uid).order('created_at'),
     sb.from('money_pockets').select('*').eq('user_id', uid).order('created_at'),
+    sb.from('goal_entries').select('*').eq('user_id', uid).order('entry_date').order('created_at'),
   ]);
   if(error){ console.error('goals load failed', error); return; }
   if(pErr) console.error('pockets load failed', pErr);
+  if(eErr) console.error('entries load failed', eErr);
   pocketCtx.pockets = pockets || [];
-  const autoMap = {};
+  const entriesByGoal = {}, autoMap = {};
+  (entries||[]).forEach(e => { (entriesByGoal[e.goal_id] = entriesByGoal[e.goal_id] || []).push(e); autoMap[e.goal_id] = (autoMap[e.goal_id]||0) + Number(e.amount); });
   const pl = document.getElementById('pocketList'); if(pl) pl.innerHTML = '';
-  pocketCtx.pockets.forEach(p => { if(pl) pl.appendChild(makePocketCardEl(p, (goals||[]).filter(g => g.pocket_id === p.id), autoMap)); });
+  pocketCtx.pockets.forEach(p => { if(pl) pl.appendChild(makePocketCardEl(p, (goals||[]).filter(g => g.pocket_id === p.id), autoMap, entriesByGoal)); });
   const list = document.getElementById('goalList'); list.innerHTML = '';
   const loose = (goals||[]).filter(g => !g.pocket_id || !pocketCtx.pockets.some(p => p.id === g.pocket_id));
   loose.forEach(g => list.appendChild(makeGoalCardEl(g, { auto: autoMap[g.id] || 0 })));
   const wrap = document.getElementById('looseGoalsWrap'); if(wrap) wrap.style.display = loose.length ? '' : 'none';
+  const lq = document.getElementById('looseExtra'); if(lq) lq.innerHTML = loose.length ? `<button type="button" class="pocket-add" onclick="toggleQuick(this)">＋ 넣었어요</button>${quickPanelHtml(loose, entriesByGoal)}<div class="fp-box" style="display:none;">${historyHtml(loose, entriesByGoal)}</div><p style="margin:6px 20px 0;"><button class="goal-edit" onclick="toggleHistory(this)">발자취 보기</button></p>` : '';
   const sel = document.getElementById('gfPocket');
   if(sel){ const keep = sel.value; sel.innerHTML = '<option value="">주머니 없음</option>' + pocketCtx.pockets.map(p => `<option value="${p.id}">${escAttr(p.name)}</option>`).join(''); sel.value = pocketCtx.pockets.some(p => p.id === keep) ? keep : ''; }
 }
@@ -4262,8 +4336,9 @@ async function saveGoalMeta(btn){
   const target = rawDecimal(card.querySelector('.goal-meta-target'));
   if(!name || !target) return;
   const plan = rawDecimal(card.querySelector('.goal-meta-plan'));
+  const start = rawDecimal(card.querySelector('.goal-meta-start'));
   const pocketId = card.querySelector('.goal-meta-pocket').value || null;
-  const { error } = await sb.from('investment_goals').update({ name, unit, target, monthly_plan: plan || null, pocket_id: pocketId }).eq('id', id);
+  const { error } = await sb.from('investment_goals').update({ name, unit, target, current: start, monthly_plan: plan || null, pocket_id: pocketId }).eq('id', id);
   if(error){ console.error('goal meta save failed', error); toastMsg('목표 저장 실패: ' + error.message, 3500); return; }
   await loadGoals();
 }
@@ -8334,7 +8409,7 @@ function navMonth(dir){
 }
 
 /* ── 새 버전 알림: 앱이 업데이트되면 "새로고침" 안내를 띄워요 ── */
-const APP_BUILD = '2026-12-23-3';
+const APP_BUILD = '2026-12-23-5';
 (function(){
   let shown = false, last = 0;
   function bar(){
