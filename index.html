@@ -1601,9 +1601,8 @@
       <select id="gfUnit"><option value="주">주 (수량)</option><option value="원">원 (금액)</option><option value="$">$ (달러)</option><option value="%">% (비율)</option><option value="개">개 (개수)</option></select>
     </div>
     <div class="field"><label>목표치</label><input id="gfTarget" type="text" inputmode="decimal" placeholder="예: 100" oninput="formatDecimalInput(this)"></div>
-    <div class="field"><label>지금까지 모은 양 (선택)</label><input id="gfCur" type="text" inputmode="decimal" placeholder="이미 모은 게 있다면 입력" oninput="formatDecimalInput(this)"></div>
+    <div class="field"><label>지금까지 모은 양 (선택)</label><input id="gfCur" type="text" inputmode="decimal" placeholder="이미 모은 게 있다면 입력" oninput="formatDecimalInput(this)"><p class="field-hint">투자계획의 기록은 가계부와 연동되지 않아요. 목표를 위해 모은 양을 직접 적어요.</p></div>
     <div class="field"><label>월 계획 (선택)</label><input id="gfPlan" type="text" inputmode="decimal" placeholder="매달 모을 양 (예: 2주, 50만원)" oninput="formatDecimalInput(this)"></div>
-    <div class="field"><label>가계부 연결 (원 단위만, 선택)</label><select id="gfCat"><option value="">연결 안 함 (직접 입력)</option></select><p class="field-hint">연결하면 그 항목의 가계부 기록이 자동으로 합산돼요. 위의 "지금까지 모은 양"에는 가계부에 없는 금액만 적어요.</p></div>
     <p class="field-error" id="gfError"></p>
     <button class="save-btn" style="margin:10px 20px 0;width:calc(100% - 40px);" onclick="addGoal()">목표 추가</button>
   </div>
@@ -4062,7 +4061,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 /* ── 투자계획: 돈 주머니(목적) 안에 목표(원/주/$/%/개)를 담아요. 주머니 없는 기존 목표도 그대로예요 ── */
-let pocketCtx = { pockets: [], cats: [] };
+let pocketCtx = { pockets: [] };
 function goalEtaText(g, total, deadline){
   const target = Number(g.target) || 0, plan = Number(g.monthly_plan) || 0, remain = target - total;
   if(target > 0 && remain <= 0) return '목표 달성 ✓';
@@ -4097,7 +4096,6 @@ function makeGoalCardEl(goal, ctx){
   const pct = goal.target ? Math.min(Math.round(total/goal.target*100), 100) : 0;
   const eta = goalEtaText(goal, total, ctx.deadline);
   const pocketOpts = ['<option value="">주머니 없음</option>'].concat((pocketCtx.pockets||[]).map(p => `<option value="${p.id}" ${goal.pocket_id===p.id?'selected':''}>${escAttr(p.name)}</option>`)).join('');
-  const catOpts = ['<option value="">연결 안 함 (직접 입력)</option>'].concat((pocketCtx.cats||[]).map(c => `<option value="${c.id}" ${goal.category_id===c.id?'selected':''}>${escAttr(c.category + ' · ' + (c.name||''))}</option>`)).join('');
   card.innerHTML = `
     <div class="goal-top"><span class="goal-name" id="goalName_${goal.id}">${escAttr(goal.name)}</span><span class="goal-pct">${pct}%</span></div>
     <div class="goal-bar"><i style="width:${pct}%"></i></div>
@@ -4110,7 +4108,6 @@ function makeGoalCardEl(goal, ctx){
       </span>
     </div>
     <p class="goal-eta" style="font-size:12px;color:var(--ink-faint);margin:6px 0 0;${eta?'':'display:none;'}">${escAttr(eta)}</p>
-    ${auto ? `<p style="font-size:11px;color:var(--ink-faint);margin:4px 0 0;">가계부에서 자동 합산 ${fmtNum(auto)}${escAttr(goal.unit)} 포함</p>` : ''}
     <div class="goal-edit-row">
       <input type="text" inputmode="decimal" class="goal-cur-input" value="${fmtNum(base)}" oninput="formatDecimalInput(this)">
       <button class="goal-save-btn" onclick="saveGoalCur(this)">저장</button>
@@ -4130,7 +4127,6 @@ function makeGoalCardEl(goal, ctx){
       <div class="field"><label>목표치</label><input class="goal-meta-target" type="text" inputmode="decimal" value="${fmtNum(goal.target)}" oninput="formatDecimalInput(this)"></div>
       <div class="field"><label>월 계획 (선택)</label><input class="goal-meta-plan" type="text" inputmode="decimal" value="${goal.monthly_plan ? fmtNum(goal.monthly_plan) : ''}" placeholder="매달 모을 양" oninput="formatDecimalInput(this)"></div>
       <div class="field"><label>주머니</label><select class="goal-meta-pocket">${pocketOpts}</select></div>
-      <div class="field"><label>가계부 연결 (원 단위만)</label><select class="goal-meta-cat">${catOpts}</select><p class="field-hint">연결하면 그 항목의 가계부 기록이 자동으로 합산돼요. 현재치에는 가계부에 없는 금액만 적어요.</p></div>
       <button class="goal-save-btn" onclick="saveGoalMeta(this)">저장</button>
     </div>
   `;
@@ -4161,7 +4157,6 @@ function makePocketCardEl(p, goals, autoMap){
 }
 async function loadGoals(){
   if(!currentUser) return;
-  if(myCategoriesCache.length === 0){ try{ await loadMyCategories(); }catch(e){} }
   const uid = currentUser.id;
   const [{ data: goals, error }, { data: pockets, error: pErr }] = await Promise.all([
     sb.from('investment_goals').select('*').eq('user_id', uid).order('created_at'),
@@ -4170,14 +4165,7 @@ async function loadGoals(){
   if(error){ console.error('goals load failed', error); return; }
   if(pErr) console.error('pockets load failed', pErr);
   pocketCtx.pockets = pockets || [];
-  pocketCtx.cats = myCategoriesCache.filter(c => c.linked_asset_id && !c.ended_on);
-  const catIds = [...new Set((goals||[]).filter(g => g.category_id && g.unit === '원').map(g => g.category_id))];
-  const sums = {};
-  if(catIds.length){
-    const { data: tx } = await sb.from('transactions').select('category_id, amount').eq('user_id', uid).in('category_id', catIds);
-    (tx||[]).forEach(t => { sums[t.category_id] = (sums[t.category_id]||0) + Number(t.amount||0); });
-  }
-  const autoMap = {}; (goals||[]).forEach(g => { if(g.category_id && g.unit === '원') autoMap[g.id] = sums[g.category_id] || 0; });
+  const autoMap = {};
   const pl = document.getElementById('pocketList'); if(pl) pl.innerHTML = '';
   pocketCtx.pockets.forEach(p => { if(pl) pl.appendChild(makePocketCardEl(p, (goals||[]).filter(g => g.pocket_id === p.id), autoMap)); });
   const list = document.getElementById('goalList'); list.innerHTML = '';
@@ -4186,8 +4174,6 @@ async function loadGoals(){
   const wrap = document.getElementById('looseGoalsWrap'); if(wrap) wrap.style.display = loose.length ? '' : 'none';
   const sel = document.getElementById('gfPocket');
   if(sel){ const keep = sel.value; sel.innerHTML = '<option value="">주머니 없음</option>' + pocketCtx.pockets.map(p => `<option value="${p.id}">${escAttr(p.name)}</option>`).join(''); sel.value = pocketCtx.pockets.some(p => p.id === keep) ? keep : ''; }
-  const csel = document.getElementById('gfCat');
-  if(csel) csel.innerHTML = '<option value="">연결 안 함 (직접 입력)</option>' + pocketCtx.cats.map(c => `<option value="${c.id}">${escAttr(c.category + ' · ' + (c.name||''))}</option>`).join('');
 }
 function togglePocketForm(){ document.getElementById('pocketForm').classList.toggle('open'); }
 function pocketDeadlineValue(v){ if(!v) return null; const [y,m] = v.split('-').map(Number); return dateKey(new Date(y, m, 0)); }
@@ -4245,9 +4231,8 @@ async function addGoal(){
   const cur = rawDecimal(document.getElementById('gfCur'));
   const plan = rawDecimal(document.getElementById('gfPlan'));
   const pocketId = document.getElementById('gfPocket').value || null;
-  const catId = unit === '원' ? (document.getElementById('gfCat').value || null) : null;
   const { error } = await sb.from('investment_goals').insert({
-    user_id: currentUser.id, name, unit, target, current: cur || 0, pocket_id: pocketId, monthly_plan: plan || null, category_id: catId,
+    user_id: currentUser.id, name, unit, target, current: cur || 0, pocket_id: pocketId, monthly_plan: plan || null,
   });
   if(error){ errEl.textContent = '저장 실패: ' + error.message; errEl.classList.add('show'); return; }
   nameEl.value = ''; targetEl.value = ''; document.getElementById('gfCur').value = ''; document.getElementById('gfPlan').value = '';
@@ -4278,8 +4263,7 @@ async function saveGoalMeta(btn){
   if(!name || !target) return;
   const plan = rawDecimal(card.querySelector('.goal-meta-plan'));
   const pocketId = card.querySelector('.goal-meta-pocket').value || null;
-  const catId = unit === '원' ? (card.querySelector('.goal-meta-cat').value || null) : null;
-  const { error } = await sb.from('investment_goals').update({ name, unit, target, monthly_plan: plan || null, pocket_id: pocketId, category_id: catId }).eq('id', id);
+  const { error } = await sb.from('investment_goals').update({ name, unit, target, monthly_plan: plan || null, pocket_id: pocketId }).eq('id', id);
   if(error){ console.error('goal meta save failed', error); toastMsg('목표 저장 실패: ' + error.message, 3500); return; }
   await loadGoals();
 }
@@ -8350,7 +8334,7 @@ function navMonth(dir){
 }
 
 /* ── 새 버전 알림: 앱이 업데이트되면 "새로고침" 안내를 띄워요 ── */
-const APP_BUILD = '2026-12-23-2';
+const APP_BUILD = '2026-12-23-3';
 (function(){
   let shown = false, last = 0;
   function bar(){
