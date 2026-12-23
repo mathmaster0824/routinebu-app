@@ -7390,6 +7390,7 @@ async function renderSunBanner(){
       sub.textContent = '📝 오늘은 주간정산 날이에요 · 🌙 밤 9시 Zoom 모임에서 함께 한 주를 돌아봐요 ✨';
     }
     b.appendChild(x); b.appendChild(t); b.appendChild(sub);
+    if(!weeklyZoomUrl){ const hint = document.createElement('p'); hint.className = 'sb-s'; hint.style.margin = '-4px 0 10px'; hint.textContent = '💬 Zoom 링크는 단톡방에서 확인해요'; b.appendChild(hint); }
     const row = document.createElement('div'); row.className = 'sb-btns';
     if(weeklyZoomUrl){
       const a = document.createElement('a'); a.className = 'sb-zoom'; a.href = weeklyZoomUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = '💻 Zoom 입장하기';
@@ -8525,7 +8526,7 @@ function navMonth(dir){
 }
 
 /* ── 새 버전 알림: 앱이 업데이트되면 "새로고침" 안내를 띄워요 ── */
-const APP_BUILD = '2026-12-23-9';
+const APP_BUILD = '2026-12-23-10';
 (function(){
   let shown = false, last = 0;
   function bar(){
