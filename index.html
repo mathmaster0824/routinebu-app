@@ -1133,6 +1133,8 @@
 .fp-box{margin-top:10px;padding-top:6px;border-top:0.5px solid var(--line)}.fp-month{font-size:12px;font-weight:600;margin:10px 0 2px}
 .fp-row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:0.5px solid var(--line);font-size:13px}.fp-row em{font-style:normal;color:var(--ink-faint);margin-left:6px;font-size:12px}
 .fp-row button{border:none;background:transparent;color:var(--ink-faint);cursor:pointer;font-size:13px}.fp-memo{font-size:12px;color:var(--ink-faint);margin:2px 0 0}.fp-ms{font-size:12px;margin:3px 0 0;color:#2e7d4f;font-weight:600}.fp-start{color:var(--ink-faint);font-size:12px}
+.goal-plus{background:none;border:none;color:var(--brand);font-size:12.5px;font-weight:600;font-family:inherit;cursor:pointer}
+.goal-add-row{align-items:center;gap:6px;margin-top:10px}.goal-add-row .qp-amt{flex:1;width:auto}
 </style>
 </head>
 <body>
@@ -4107,12 +4109,13 @@ function makeGoalCardEl(goal, ctx){
   const eta = goalEtaText(goal, total, ctx.deadline);
   const pocketOpts = ['<option value="">주머니 없음</option>'].concat((pocketCtx.pockets||[]).map(p => `<option value="${p.id}" ${goal.pocket_id===p.id?'selected':''}>${escAttr(p.name)}</option>`)).join('');
   card.innerHTML = `
-    <div class="goal-top"><span class="goal-name" id="goalName_${goal.id}">${escAttr(goal.name)}</span><span class="goal-pct">${pct}%</span></div>
+    <div class="goal-top" onclick="toggleGoalAdd(this)" style="cursor:pointer;"><span class="goal-name" id="goalName_${goal.id}">${escAttr(goal.name)}</span><span class="goal-pct">${pct}%</span></div>
     <div class="goal-bar"><i style="width:${pct}%"></i></div>
     <div class="goal-foot">
       <span class="goal-cur-text">${fmtNum(total)} / ${fmtNum(goal.target)}${escAttr(goal.unit)}</span>
-      <button class="goal-edit" onclick="toggleGoalMeta(this)">수정</button>
+      <span style="display:flex;gap:12px;align-items:center;"><button class="goal-plus" onclick="toggleGoalAdd(this)" aria-label="넣은 양 기록">＋ 넣었어요</button><button class="goal-edit" onclick="toggleGoalMeta(this)">수정</button></span>
     </div>
+    <div class="goal-add-row" style="display:none;"><button type="button" class="qp-sign" onclick="toggleQpSign(this)" aria-label="더하기/빼기">＋</button><input type="text" inputmode="decimal" class="qp-amt" placeholder="0" oninput="formatDecimalInput(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();saveGoalAdd(this);}"><span class="qp-unit">${escAttr(goal.unit)}</span><button type="button" class="goal-save-btn" onclick="saveGoalAdd(this)">기록</button></div>
     <p class="goal-eta" style="font-size:12px;color:var(--ink-faint);margin:6px 0 0;${eta?'':'display:none;'}">${escAttr(eta)}</p>
     <div class="goal-meta-row" style="display:none;margin-top:8px;">
       <div class="field"><label>목표명</label><input class="goal-meta-name" type="text" value="${escAttr(goal.name)}"></div>
@@ -4199,6 +4202,22 @@ function makePocketCardEl(p, goals, autoMap, entriesByGoal){
   const box = card.querySelector('.pocket-goals');
   goals.forEach(g => box.appendChild(makeGoalCardEl(g, { auto: autoMap[g.id] || 0, deadline: p.deadline })));
   return card;
+}
+function toggleGoalAdd(el){
+  const card = el.closest('.goal-card'); const row = card.querySelector('.goal-add-row');
+  const open = row.style.display === 'none'; row.style.display = open ? 'flex' : 'none';
+  if(open){ const i = row.querySelector('.qp-amt'); try{ i.focus(); }catch(e){} }
+}
+async function saveGoalAdd(el){
+  const card = el.closest('.goal-card'); const row = card.querySelector('.goal-add-row');
+  const n = rawDecimal(row.querySelector('.qp-amt')); const sign = row.querySelector('.qp-sign').textContent === '－' ? -1 : 1;
+  if(!n){ toastMsg('넣은 양을 적어주세요', 2000); return; }
+  const btn = row.querySelector('.goal-save-btn'); btn.disabled = true;
+  const { error } = await sb.from('goal_entries').insert({ user_id: currentUser.id, goal_id: card.dataset.id, entry_date: dateKey(new Date()), amount: sign * n, memo: '' });
+  btn.disabled = false;
+  if(error){ toastMsg('저장 실패: ' + error.message, 3000); return; }
+  toastMsg('발자취를 남겼어요', 1800);
+  await loadGoals();
 }
 function toggleQuick(el){ const qp = el.closest('.pocket-card, #looseGoalsWrap').querySelector('.quick-panel'); if(qp) qp.style.display = qp.style.display === 'none' ? 'block' : 'none'; }
 function toggleHistory(btn){ const b = btn.closest('.pocket-card, #looseGoalsWrap').querySelector('.fp-box'); const open = b.style.display === 'none'; b.style.display = open ? 'block' : 'none'; btn.textContent = open ? '발자취 접기' : '발자취 보기'; }
@@ -8409,7 +8428,7 @@ function navMonth(dir){
 }
 
 /* ── 새 버전 알림: 앱이 업데이트되면 "새로고침" 안내를 띄워요 ── */
-const APP_BUILD = '2026-12-23-5';
+const APP_BUILD = '2026-12-23-6';
 (function(){
   let shown = false, last = 0;
   function bar(){
