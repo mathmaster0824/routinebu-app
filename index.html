@@ -1303,7 +1303,7 @@
 
   <div class="notice" id="routineNoticeBanner" style="display:none;"><span class="tag">공지</span><span id="routineNoticeText"></span></div>
   <div class="survey-banner" id="seasonSurveyBanner" style="display:none;" onclick="openSub('seasonend')">
-    <span>📋 시즌3 종료 설문에 참여해주세요</span><span class="sb-arrow">→</span>
+    <span class="sv-banner-text">📋 종료 설문에 참여해주세요</span><span class="sb-arrow">→</span>
   </div>
 
   <div class="survival" id="survivalCard">
@@ -1503,7 +1503,7 @@
 
 <!-- 시즌종료 설문 서브화면 -->
 <div class="subscreen" id="sub-seasonend">
-  <div class="sub-top"><button class="back-btn" onclick="closeSub('seasonend')">←</button><h1 class="sub-title">시즌3 종료 설문</h1></div>
+  <div class="sub-top"><button class="back-btn" onclick="closeSub('seasonend')">←</button><h1 class="sub-title" id="seasonEndTitle">종료 설문</h1></div>
   <div class="sub-body">
     <p class="se-intro">루틴부와 함께한 이번 시즌은 어떠셨나요? 세 가지만 여쭤볼게요.</p>
 
@@ -2034,7 +2034,7 @@
 
   <div class="notice" id="bonbuNoticeBanner" style="margin-top:10px;display:none;"><span class="tag">공지</span><span id="bonbuNoticeText"></span></div>
   <div class="survey-banner" id="bonbuSeasonSurveyBanner" style="display:none;" onclick="openSub('seasonend')">
-    <span>📋 시즌3 종료 설문에 참여해주세요</span><span class="sb-arrow">→</span>
+    <span class="sv-banner-text">📋 종료 설문에 참여해주세요</span><span class="sb-arrow">→</span>
   </div>
 
   <div class="section-head" style="margin-top:18px;"><h2>이달의 진도표</h2></div>
@@ -2293,6 +2293,11 @@ function openSub(id){
       try{ await loadBonbuLibrary(); await loadTodayCert(); await renderStamps(); await loadBestReviews(); await loadProgressChart(); }
       catch(e){ console.error('bonbu library load failed', e); }
     })();
+  }
+  if(id === 'seasonend'){
+    const prog = document.getElementById('sub-bonbu').classList.contains('open') ? 'bonbuseong' : 'routinebu';
+    const lb = (window.__seasonLabels || {})[prog];
+    const ti = document.getElementById('seasonEndTitle'); if(ti) ti.textContent = (lb ? lb + ' ' : '') + '종료 설문';
   }
   if(id === 'bookdone'){
     const book = bonbuBooksCache.find(b=>b.id===(bookDoneTargetId||currentReadingBookId));
@@ -6665,7 +6670,9 @@ async function toggleBonbuSeasonSurvey(checkbox){
 async function loadSeasonSettings(){
   const { data, error } = await sb.from('season_settings').select('*');
   if(error){ console.error('season settings load failed', error); return; }
+  try{ loadSurveyResults('routinebu'); loadSurveyResults('bonbuseong'); }catch(e){ console.error('survey results failed', e); }
   (data||[]).forEach(s => {
+    document.querySelectorAll('.sv-label-' + s.program).forEach(el => { el.textContent = s.season_label || '시즌'; });
     const id = s.program === 'routinebu' ? 'seasonSurveyToggle' : 'bonbuSeasonSurveyToggle';
     const el = document.getElementById(id);
     if(el) el.checked = s.enabled;
@@ -6706,10 +6713,52 @@ async function resetSeasonStart(program){
   setTimeout(()=>{ t.classList.remove('show'); t.textContent='저장됐어요'; }, 2500);
   loadSeasonSettings();
 }
+/* ── 종료 설문 결과(운영자): 연장 / 여기까지 / 아직 안 한 사람 ── */
+function svEsc(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+async function loadSurveyResults(program){
+  const box = document.getElementById('surveyResults-' + program); if(!box) return;
+  const { data: setting } = await sb.from('season_settings').select('season_label').eq('program', program).maybeSingle();
+  const label = setting && setting.season_label;
+  if(!label){ box.innerHTML = '<p class="ac-sub">시즌 설정이 없어요.</p>'; return; }
+  const [{ data: rows, error }, { data: members }] = await Promise.all([
+    sb.from('season_surveys').select('user_id, continue_choice, rating, review, created_at').eq('program', program).eq('season_label', label),
+    sb.from('profiles').select('id, name, email, is_admin').eq('approval_status', 'approved').contains('programs', [program]),
+  ]);
+  if(error){ box.innerHTML = `<p class="ac-sub">불러오기 실패: ${svEsc(error.message)}</p>`; return; }
+  const byId = {}; (members||[]).forEach(m => byId[m.id] = m);
+  const answered = new Set((rows||[]).map(r => r.user_id));
+  const stay = (rows||[]).filter(r => r.continue_choice === 'continue');
+  const stop = (rows||[]).filter(r => r.continue_choice === 'stop');
+  const none = (members||[]).filter(m => !answered.has(m.id) && !m.is_admin);
+  const rated = (rows||[]).filter(r => r.rating);
+  const avg = rated.length ? (rated.reduce((a,r) => a + r.rating, 0) / rated.length).toFixed(1) : '-';
+  const nm = (id) => { const m = byId[id]; return m ? svEsc(m.name || m.email) : '(탈퇴/미승인 회원)'; };
+  const review = (r) => r.review ? `<p class="ac-sub" style="margin:2px 0 0;">"${svEsc(r.review)}"</p>` : '';
+  const star = (r) => r.rating ? ' ★' + r.rating : '';
+  const stopHtml = stop.map(r => `<div class="approval-row"><div><p class="ac-line" style="margin-bottom:2px;"><b>${nm(r.user_id)}</b>${star(r)}</p>${review(r)}</div><div class="approval-btns">${byId[r.user_id] ? `<button class="reject-btn" onclick="cleanupSurveyMember('${r.user_id}','${program}')">정리하기</button>` : ''}</div></div>`).join('');
+  const stayHtml = stay.map(r => `<div style="padding:5px 0;border-top:0.5px solid var(--line);"><p class="ac-line" style="margin-bottom:0;">${nm(r.user_id)}${star(r)}</p>${review(r)}</div>`).join('');
+  box.innerHTML = `
+    <p class="ac-line"><b>연장 ${stay.length}명 · 여기까지 ${stop.length}명 · 아직 안 한 사람 ${none.length}명</b> <span class="ac-sub">· 평균 별점 ${avg}</span></p>
+    <p class="ac-line" style="margin-top:10px;"><b>👋 여기까지 할게요 (${stop.length})</b></p>
+    ${stopHtml || '<p class="ac-sub">아직 없어요.</p>'}
+    <p class="field-hint" style="margin:6px 0 10px;">"정리하기"를 누르면 그 멤버의 이 프로그램 참여가 꺼지고 관련 기록이 삭제돼요(계정은 유지). 확인 창이 두 번 나와요.</p>
+    <p class="ac-line"><b>✅ 연장할게요 (${stay.length})</b> <span class="ac-sub">그대로 유지돼요</span></p>
+    ${stayHtml || '<p class="ac-sub">아직 없어요.</p>'}
+    <p class="ac-line" style="margin-top:10px;"><b>⏳ 아직 설문 안 한 사람 (${none.length})</b></p>
+    <p class="ac-sub">${none.length ? none.map(m => svEsc(m.name || m.email)).join(', ') : '모두 응답했어요.'}</p>`;
+}
+async function cleanupSurveyMember(userId, program){
+  await toggleMemberProgram(userId, program, { checked: false });
+  try{ loadSurveyResults(program); }catch(e){}
+}
 async function checkAndShowSeasonSurvey(program, bannerId){
   if(!currentUser) return;
   const { data: setting } = await sb.from('season_settings').select('*').eq('program', program).maybeSingle();
   const banner = document.getElementById(bannerId);
+  if(setting && setting.season_label){
+    window.__seasonLabels = window.__seasonLabels || {}; window.__seasonLabels[program] = setting.season_label;
+    const bt = banner && banner.querySelector('.sv-banner-text'); if(bt) bt.textContent = `📋 ${setting.season_label} 종료 설문에 참여해주세요`;
+  }
   if(!banner || !setting || !setting.enabled){ if(banner) banner.style.display='none'; return; }
   const { data: existing } = await sb.from('season_surveys').select('id').eq('user_id', currentUser.id).eq('program', program).eq('season_label', setting.season_label).maybeSingle();
   banner.style.display = existing ? 'none' : 'flex';
@@ -8168,7 +8217,7 @@ function navMonth(dir){
 }
 
 /* ── 새 버전 알림: 앱이 업데이트되면 "새로고침" 안내를 띄워요 ── */
-const APP_BUILD = '2026-12-01-1';
+const APP_BUILD = '2026-12-23-1';
 (function(){
   let shown = false, last = 0;
   function bar(){
@@ -8220,7 +8269,7 @@ const APP_BUILD = '2026-12-01-1';
 
   <div class="toggle-row" style="margin-top:16px;">
     <div>
-      <p class="toggle-row-label">루틴부 시즌3 종료 설문 받기</p>
+      <p class="toggle-row-label">루틴부 <span class="sv-label-routinebu">시즌</span> 종료 설문 받기</p>
       <p class="toggle-row-sub">켜면 루틴부 멤버 홈에 설문 배너가 떠요</p>
     </div>
     <label class="switch">
@@ -8228,6 +8277,9 @@ const APP_BUILD = '2026-12-01-1';
       <span class="slider"></span>
     </label>
   </div>
+
+  <div class="section-head" style="margin-top:18px;"><h2>종료 설문 결과</h2><span class="sv-label-routinebu"></span></div>
+  <div class="admin-card" id="surveyResults-routinebu"><p class="ac-sub">불러오는 중...</p></div>
 
   <div class="admin-card" style="margin-top:10px;">
     <p class="ac-line" style="margin-bottom:6px;"><b>시즌 시작일 (연속참여·완료기록 카운트 기준)</b></p>
@@ -8258,7 +8310,7 @@ const APP_BUILD = '2026-12-01-1';
 
   <div class="toggle-row" style="margin-top:16px;">
     <div>
-      <p class="toggle-row-label">본부성 시즌3 종료 설문 받기</p>
+      <p class="toggle-row-label">본부성 <span class="sv-label-bonbuseong">시즌</span> 종료 설문 받기</p>
       <p class="toggle-row-sub">켜면 본부성 멤버 홈에 설문 배너가 떠요</p>
     </div>
     <label class="switch">
@@ -8266,6 +8318,9 @@ const APP_BUILD = '2026-12-01-1';
       <span class="slider"></span>
     </label>
   </div>
+
+  <div class="section-head" style="margin-top:18px;"><h2>종료 설문 결과</h2><span class="sv-label-bonbuseong"></span></div>
+  <div class="admin-card" id="surveyResults-bonbuseong"><p class="ac-sub">불러오는 중...</p></div>
 
   <div class="section-head" style="margin-top:22px;"><h2>가입 승인 대기 · 본부성</h2><span id="bonbuApprovalCount">불러오는 중</span></div>
   <div class="admin-card" id="bonbuApprovalCard">
